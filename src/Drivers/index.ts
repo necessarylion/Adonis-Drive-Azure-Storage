@@ -110,17 +110,22 @@ export class AzureStorageDriver implements AzureStorageDriverContract {
   ): Promise<string> {
     options.permissions =
       options.permissions === undefined || typeof options.permissions === 'string'
-        ? BlobSASPermissions.parse(options.permissions || 'r')
+        ? BlobSASPermissions.parse((options.permissions || 'r') as any)
         : options.permissions
 
     options.startsOn = options.startsOn || new Date()
     options.expiresOn = options.expiresOn || new Date(options.startsOn.valueOf() + 3600 * 1000)
 
     const factories = (blockBlobClient as any).pipeline.factories
-    const credential = factories[factories.length - 1] as StorageSharedKeyCredential
+    let credential = factories[factories.length - 1] as StorageSharedKeyCredential
 
-    const blobSAS = await generateBlobSASQueryParameters(
+    if (!credential) {
+      credential = blockBlobClient.credential as StorageSharedKeyCredential
+    }
+
+    const blobSAS = generateBlobSASQueryParameters(
       {
+        ...options,
         containerName: blockBlobClient.containerName, // Required
         blobName: blockBlobClient.name, // Required
         permissions: options.permissions, // Required
